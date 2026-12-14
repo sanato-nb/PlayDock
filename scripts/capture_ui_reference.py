@@ -7,6 +7,21 @@ import json
 import sys
 import tempfile
 
+def approved_settings_suffix(rows, *, background):
+    """Validate the precise approved additions before historical normalization."""
+    separator = {"text":"","enabled":True,"separator":True,"checked":False,"children":[]}
+    support = {"text":"개발자 후원 버튼 표시","enabled":True,"separator":False,"checked":True,"children":[]}
+    tray = {"text":"닫을 때 백그라운드 실행","enabled":True,"separator":False,"checked":False,"children":[]}
+    additions = [separator, tray, support] if background else [separator, support]
+    # Some Qt versions report a separator as disabled; its role, rather
+    # than its enabled state, determines the menu structure.
+    actual = rows[-len(additions):]
+    assert len(actual) == len(additions), "Settings menu additions missing"
+    assert actual[0]["separator"] and actual[0]["text"] == ""
+    assert actual[1:] == additions[1:], "Unexpected settings menu additions"
+    return len(additions)
+
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--source",type=Path,required=True)
@@ -107,13 +122,19 @@ def main():
             m=captured[0]
             if name=="02_settings_menu" and getattr(window,"support_btn",None) is not None:
                 rows=menu_rows(m)
-                assert rows[-2]["separator"] and rows[-1]=={"text":"개발자 후원 버튼 표시","enabled":True,"separator":False,"checked":True,"children":[]}
+                background=hasattr(window,"set_background_mode")
+                count=approved_settings_suffix(rows, background=background)
+                additions=m.actions()[-count:]
+                assert all(a.isCheckable() for a in additions[1:])
+                # Retain the full, unmodified current menu contract as evidence.
+                (out/"actual_settings_menu.json").write_text(
+                    json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
                 full=out/"approved_topbar"
                 full.mkdir(exist_ok=True)
                 m.ensurePolished()
                 m.adjustSize()
                 assert m.grab().save(str(full/(name+".png")))
-                for action in m.actions()[-2:]:
+                for action in additions:
                     m.removeAction(action)
             contract["menus"][name]=menu_rows(m)
             m.ensurePolished()

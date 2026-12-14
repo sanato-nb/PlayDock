@@ -60,6 +60,8 @@ report={"baseline":refactor_base or manifest["baseline"],"protected_files":len(m
         "pixel_comparisons":pixels,"identical_images":sum(r["identical"] for r in pixels),
         "static_changes":static_changes,"size_changes":size_changes,"dynamic_review":dynamic_review,
         "approved_topbar_images":approved_topbar_images,
+        "actual_settings_menu":json.loads((new/"actual_settings_menu.json").read_text(encoding="utf-8"))
+            if (new/"actual_settings_menu.json").is_file() else None,
         "font_environment":font_info,
         "note":"Offscreen pixels and geometry only. Dynamic differences require review. Native frame/Tk/high-DPI and actual Korean glyph rendering remain manual checks."}
 (new/"comparison.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
