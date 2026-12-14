@@ -76,8 +76,9 @@ def main():
     # User-approved support visibility, placement and install color: pin only the three changed production blobs.
     # The historical UI reference and every other protected path stay fixed.
     if a.reviewed_ui_ref == "d1fcd1124af7410e592108d8315083e1a099222d":
+        reviewed_ui["app.py"] = "5e3cee6b514a97953bcd5ab6f2f2cbacfd6bea9f"  # requested tray lifecycle
         reviewed_ui["src/playdock/ui/launcher_layout.py"] = "68ec3e703391336ee9ac47fc7b18243203442607"
-        reviewed_ui["src/playdock/controllers/window_actions.py"] = "e7fd74052e43b82373f32025058e988fa2610529"
+        reviewed_ui["src/playdock/controllers/window_actions.py"] = "5712b087d7ff360257208e6ea5da06fa35ba167b"
         reviewed_ui["src/playdock/controllers/library.py"] = "4c555afd8411cf2d1b3f1c64d87c00de415b6dcf"
         reviewed_ui["src/playdock/ui/dialogs/title.py"] = "cc1561f6821dad0892277747b429f538083c4e27"  # approved bulk-title UI correction
         reviewed_ui["src/playdock/ui/widgets/launcher.py"] = "b7a495c5b45b976caa47846c76e3c2141fca86b4"  # collection arrow hit handling

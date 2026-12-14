@@ -28,6 +28,10 @@ class WindowActionControllerMixin:
         menu.addAction("DB 상태 확인").triggered.connect(
             lambda _checked=False: self.show_database_status())
         menu.addSeparator()
+        background = menu.addAction("닫을 때 백그라운드 실행")
+        background.setCheckable(True)
+        background.setChecked(bool(self.library.settings.get("close_to_tray", False)))
+        background.toggled.connect(self.set_background_mode)
         support_visibility = menu.addAction("개발자 후원 버튼 표시")
         support_visibility.setCheckable(True)
         support_visibility.setChecked(self.library.settings.get("show_support_button", True) is not False)

@@ -113,8 +113,9 @@ from controllers.metadata import MetadataControllerMixin
 from controllers.catalog_collection import CatalogCollectionControllerMixin
 from controllers.window_actions import WindowActionControllerMixin
 from controllers.data_manager import DataManagementController
+from controllers.background import BackgroundControllerMixin
 
-class MainWindow(LibraryControllerMixin, GameActionControllerMixin, MetadataControllerMixin, CatalogCollectionControllerMixin, WindowActionControllerMixin, QMainWindow):
+class MainWindow(LibraryControllerMixin, GameActionControllerMixin, MetadataControllerMixin, CatalogCollectionControllerMixin, WindowActionControllerMixin, BackgroundControllerMixin, QMainWindow):
     def __init__(self):
         super().__init__()
         self.library = Library()
@@ -144,16 +145,14 @@ class MainWindow(LibraryControllerMixin, GameActionControllerMixin, MetadataCont
         self.setMinimumSize(950, 620)
         self.build_ui()
         self.reload()
+        self.init_background_mode()
 
     def closeEvent(self, event):
-        if self.catalog_worker is not None and self.catalog_worker.isRunning():
-            self.catalog_worker.requestInterruption()
-            event.ignore()
-            if self.catalog_dialog is not None:
-                self.catalog_dialog.raise_()
-            self.set_message("DB 수집 중단을 요청했습니다. 진행 중인 공식 사이트 조회가 끝나면 종료할 수 있습니다.")
+        if self.handle_background_close(event):
             return
         super().closeEvent(event)
+        if event.isAccepted() and self._exit_requested:
+            QApplication.instance().quit()
 
     def action_button(self, label: str, fn, primary: bool = False) -> QPushButton:
         btn = QPushButton(label)

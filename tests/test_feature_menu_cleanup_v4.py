@@ -121,7 +121,7 @@ def test_game_management_functions_and_settings_order(
                     if not x.isSeparator()]
         assert settings == [
             "폴더 설정", "데이터 관리", "라이브러리 속성",
-            "DB 상태 확인", "개발자 후원 버튼 표시",
+            "DB 상태 확인", "닫을 때 백그라운드 실행", "개발자 후원 버튼 표시",
         ]
         assert not any("AI" in a or "이름 설정" in a or "이미지" in a
                        for a in settings)

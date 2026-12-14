@@ -100,17 +100,18 @@ def test_popup_preserves_all_actions_and_database_status(app):
     shown = []
     owner.settings_menu_btn.present_popup = lambda menu, right_align=False: shown.append(
         (menu, right_align))
+    owner.set_background_mode = lambda enabled: invoked.append("background")
     owner.show_settings_menu()
     assert shown[0][1]
     actions = [x for x in shown[0][0].actions() if not x.isSeparator()]
     assert [x.text() for x in actions] == [
         "폴더 설정", "데이터 관리", "라이브러리 속성",
-        "DB 상태 확인", "개발자 후원 버튼 표시",
+        "DB 상태 확인", "닫을 때 백그라운드 실행", "개발자 후원 버튼 표시",
     ]
     assert actions[-1].isCheckable() and actions[-1].isChecked()
     for action in actions[:-1]:
         action.trigger()
-    assert invoked == ["folders", "data", "properties", "db"]
+    assert invoked == ["folders", "data", "properties", "db", "background"]
     owner.close()
 
 
