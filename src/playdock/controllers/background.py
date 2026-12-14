@@ -74,7 +74,11 @@ class BackgroundControllerMixin:
         if any(w is not None and w.isRunning()
                for w in (getattr(self, name, None) for name in WORKERS)):
             return True
-        # In-process editor/dialogs may own their own threads and modal state.
+        # Modal child dialogs can own independent threads (bulk artwork/title).
+        # Do not exit through the tray while a modal operation is open.
+        modal = QApplication.activeModalWidget()
+        if modal is not None and self.isAncestorOf(modal):
+            return True
         editor = getattr(self, "title_editor_window", None)
         return bool(editor is not None and editor.isVisible())
 

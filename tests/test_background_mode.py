@@ -1,8 +1,15 @@
 """Tray lifecycle tests do not require a desktop shell or modify actual games."""
 from types import SimpleNamespace
+import pytest
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 from controllers.background import BackgroundControllerMixin
+
+
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    return QApplication.instance() or QApplication([])
 
 
 class Window(BackgroundControllerMixin, QWidget):

@@ -213,6 +213,11 @@ def main():
         report["settings_menu"] = [x.text() for x in menu.actions() if not x.isSeparator()]
         expected_settings = ["폴더 설정", "데이터 관리", "라이브러리 속성", "DB 상태 확인"]
         if report["commit"] != "86635400e4c925ddfd63e144112214eaaf27f50b":
+            if hasattr(window, "set_background_mode"):
+                expected_settings.append("닫을 때 백그라운드 실행")
+                background_action = next(a for a in menu.actions()
+                                         if a.text() == "닫을 때 백그라운드 실행")
+                assert background_action.isCheckable() and not background_action.isChecked()
             expected_settings.append("개발자 후원 버튼 표시")
             assert menu.actions()[-1].isCheckable() and menu.actions()[-1].isChecked()
         assert report["settings_menu"] == expected_settings
