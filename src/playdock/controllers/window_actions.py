@@ -31,7 +31,15 @@ class WindowActionControllerMixin:
         background = menu.addAction("닫을 때 백그라운드 실행")
         background.setCheckable(True)
         background.setChecked(bool(self.library.settings.get("close_to_tray", False)))
-        background.toggled.connect(self.set_background_mode)
+        def change_background(enabled):
+            if self.set_background_mode(enabled) is False:
+                # Reflect persisted state if tray creation or settings write failed.
+                background.blockSignals(True)
+                try:
+                    background.setChecked(bool(self.library.settings.get("close_to_tray", False)))
+                finally:
+                    background.blockSignals(False)
+        background.toggled.connect(change_background)
         support_visibility = menu.addAction("개발자 후원 버튼 표시")
         support_visibility.setCheckable(True)
         support_visibility.setChecked(self.library.settings.get("show_support_button", True) is not False)

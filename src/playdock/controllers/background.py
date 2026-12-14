@@ -13,6 +13,7 @@ class BackgroundControllerMixin:
         self._tray = None
         self._tray_menu = None
         self._exit_requested = False
+        self._hidden_catalog = None
         if self.library.settings.get(SETTING, False):
             self.ensure_tray()
 
@@ -39,7 +40,7 @@ class BackgroundControllerMixin:
         enabled = bool(enabled)
         if enabled and not self.ensure_tray():
             show_message(self, "백그라운드 실행 불가", "Windows 알림 영역을 사용할 수 없습니다.")
-            return
+            return False
         settings = self.library.settings
         old = settings.get(SETTING)
         settings[SETTING] = enabled
@@ -53,9 +54,10 @@ class BackgroundControllerMixin:
             if not old and self._tray is not None:
                 self._tray.hide()
             show_message(self, "설정 저장 실패", str(exc))
-            return
+            return False
         if not enabled and self._tray is not None:
             self._tray.hide()
+        return True
 
     def tray_activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger,
@@ -69,6 +71,15 @@ class BackgroundControllerMixin:
             self.show()
         self.raise_()
         self.activateWindow()
+        dialog, self._hidden_catalog = self._hidden_catalog, None
+        if dialog is not None and dialog is getattr(self, "catalog_dialog", None):
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+        modal = QApplication.activeModalWidget()
+        if modal is not None and self.isAncestorOf(modal):
+            modal.raise_()
+            modal.activateWindow()
 
     def background_tasks_active(self):
         if any(w is not None and w.isRunning()
@@ -93,6 +104,15 @@ class BackgroundControllerMixin:
         if (not self._exit_requested and self.library.settings.get(SETTING, False)
                 and self.ensure_tray()):
             event.ignore()
+            # Never leave an active modal prompt inaccessible behind a tray icon.
+            modal = QApplication.activeModalWidget()
+            if modal is not None and self.isAncestorOf(modal):
+                self.restore_from_tray()
+                return True
+            dialog = getattr(self, "catalog_dialog", None)
+            if dialog is not None and dialog.isVisible():
+                self._hidden_catalog = dialog
+                dialog.hide()
             self.hide()
             return True
         if self.background_tasks_active():

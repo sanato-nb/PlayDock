@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import pytest
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QWidget, QDialog
 from controllers.background import BackgroundControllerMixin
 
 
@@ -67,4 +67,36 @@ def test_background_setting_saved_only_if_tray_available(app, monkeypatch):
     window.set_background_mode(True)
     window.set_background_mode(False)
     assert saved == [{"close_to_tray": True}, {"close_to_tray": False}]
+    window.close()
+
+
+def test_catalog_window_hidden_and_restored_without_cancelling(app, monkeypatch):
+    window = Window()
+    window.library.settings["close_to_tray"] = True
+    monkeypatch.setattr(window, "ensure_tray", lambda: True)
+    window.catalog_dialog = QDialog(window)
+    window.show()
+    window.catalog_dialog.show()
+    app.processEvents()
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert not event.isAccepted() and not window.isVisible()
+    assert not window.catalog_dialog.isVisible()
+    window.restore_from_tray()
+    assert window.isVisible() and window.catalog_dialog.isVisible()
+    window.catalog_dialog.close()
+    window.library.settings.clear()
+    window.close()
+
+
+def test_failed_setting_write_rolls_back(app, monkeypatch):
+    from controllers import background as module
+    window = Window()
+    monkeypatch.setattr(window, "ensure_tray", lambda: True)
+    monkeypatch.setattr(module, "show_message", lambda *args: None)
+    def fail():
+        raise OSError("test write failure")
+    window.library.save_settings = fail
+    assert window.set_background_mode(True) is False
+    assert "close_to_tray" not in window.library.settings
     window.close()
