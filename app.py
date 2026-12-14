@@ -113,8 +113,11 @@ from controllers.metadata import MetadataControllerMixin
 from controllers.catalog_collection import CatalogCollectionControllerMixin
 from controllers.window_actions import WindowActionControllerMixin
 from controllers.data_manager import DataManagementController
+from controllers.background import BackgroundControllerMixin
+from storage.local import data_dir as launcher_data_dir
+from storage.launcher_instance import LauncherInstance
 
-class MainWindow(LibraryControllerMixin, GameActionControllerMixin, MetadataControllerMixin, CatalogCollectionControllerMixin, WindowActionControllerMixin, QMainWindow):
+class MainWindow(LibraryControllerMixin, GameActionControllerMixin, MetadataControllerMixin, CatalogCollectionControllerMixin, WindowActionControllerMixin, BackgroundControllerMixin, QMainWindow):
     def __init__(self):
         super().__init__()
         self.library = Library()
@@ -144,16 +147,14 @@ class MainWindow(LibraryControllerMixin, GameActionControllerMixin, MetadataCont
         self.setMinimumSize(950, 620)
         self.build_ui()
         self.reload()
+        self.init_background_mode()
 
     def closeEvent(self, event):
-        if self.catalog_worker is not None and self.catalog_worker.isRunning():
-            self.catalog_worker.requestInterruption()
-            event.ignore()
-            if self.catalog_dialog is not None:
-                self.catalog_dialog.raise_()
-            self.set_message("DB 수집 중단을 요청했습니다. 진행 중인 공식 사이트 조회가 끝나면 종료할 수 있습니다.")
+        if self.handle_background_close(event):
             return
         super().closeEvent(event)
+        if event.isAccepted() and getattr(self, '_owns_application_lifecycle', False):
+            QApplication.instance().quit()
 
     def action_button(self, label: str, fn, primary: bool = False) -> QPushButton:
         btn = QPushButton(label)
@@ -275,20 +276,53 @@ def main():
     app.setStyleSheet(STYLESHEET)
     caption_filter = DarkCaptionEventFilter(app)
     app.installEventFilter(caption_filter)
-    library = Library()
-    # Existing v0.1.x installations keep their paths; brand-new users see setup once.
-    if not library.config_path.is_file() or not library.settings.get("first_run_complete", False):
-        if library.config_path.is_file() and all(k in load_json(library.config_path)
-                                                     for k in ("library", "archives")):
-            library.settings["first_run_complete"] = True
-            library.save_settings()
-        else:
-            dialog = FirstRunDialog(library)
-            if dialog.exec() != QDialog.DialogCode.Accepted:
-                return
-    win = MainWindow()
-    win.show()
-    sys.exit(app.exec())
+    # Acquire before setup or any mutable library/DB operation.
+    try:
+        instance = LauncherInstance(launcher_data_dir(), app)
+        state = instance.start()
+    except OSError:
+        show_message(None, "PlayDock 실행 불가", "데이터 폴더에 접근할 수 없습니다.")
+        return
+    if state != "primary":
+        if state != "activated":
+            show_message(None, "PlayDock 실행 불가",
+                         "이미 실행 중이거나 실행 잠금을 사용할 수 없습니다. 기존 PlayDock 창을 확인해 주세요.")
+        return
+
+    win = None
+
+    def activate_existing():
+        modal = app.activeModalWidget()
+        if modal is not None:
+            modal.show()
+            modal.raise_()
+            modal.activateWindow()
+        elif win is not None:
+            win.restore_from_tray()
+
+    instance.activationRequested.connect(activate_existing)
+    try:
+        library = Library()
+        # Existing v0.1.x installations keep their paths; brand-new users see setup once.
+        if not library.config_path.is_file() or not library.settings.get("first_run_complete", False):
+            if library.config_path.is_file() and all(k in load_json(library.config_path)
+                                                         for k in ("library", "archives")):
+                library.settings["first_run_complete"] = True
+                library.save_settings()
+            else:
+                dialog = FirstRunDialog(library)
+                if dialog.exec() != QDialog.DialogCode.Accepted:
+                    return
+        win = MainWindow()
+        win._owns_application_lifecycle = True
+        # A hidden launcher must survive child dialogs closing.
+        # Only an accepted MainWindow close explicitly ends the event loop.
+        app.setQuitOnLastWindowClosed(False)
+        win.show()
+        code = app.exec()
+    finally:
+        instance.close()
+    sys.exit(code)
 
 
 if __name__ == "__main__":
